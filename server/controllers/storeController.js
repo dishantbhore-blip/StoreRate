@@ -111,10 +111,17 @@ const getAllStores = async (req, res) => {
         stores.owner_id,
         stores.created_at,
         users.name AS owner_name,
-        users.email AS owner_email
+        users.email AS owner_email,
+        COALESCE(rating_summary.averageRating, 0) AS averageRating,
+        COALESCE(rating_summary.totalRatings, 0) AS totalRatings
      FROM stores
      LEFT JOIN users
         ON stores.owner_id = users.id
+     LEFT JOIN (
+        SELECT store_id, AVG(rating) AS averageRating, COUNT(*) AS totalRatings
+        FROM ratings
+        GROUP BY store_id
+     ) AS rating_summary ON rating_summary.store_id = stores.id
      ORDER BY stores.id DESC`
     );
 
@@ -152,10 +159,17 @@ const getStoreById = async (req, res) => {
             stores.owner_id,
             stores.created_at,
             users.name AS owner_name,
-            users.email AS owner_email
+            users.email AS owner_email,
+            COALESCE(rating_summary.averageRating, 0) AS averageRating,
+            COALESCE(rating_summary.totalRatings, 0) AS totalRatings
          FROM stores
          LEFT JOIN users
             ON stores.owner_id = users.id
+         LEFT JOIN (
+            SELECT store_id, AVG(rating) AS averageRating, COUNT(*) AS totalRatings
+            FROM ratings
+            GROUP BY store_id
+         ) AS rating_summary ON rating_summary.store_id = stores.id
          WHERE stores.id = ?`,
         [id]
     );
@@ -184,10 +198,32 @@ const getStoreById = async (req, res) => {
 };
 
 
+const getMyStores = async (req, res) => {
+    try {
+        const [stores] = await pool.query(
+            `SELECT stores.id, stores.name, stores.email, stores.address, stores.owner_id, stores.created_at,
+                    COALESCE(rating_summary.averageRating, 0) AS averageRating,
+                    COALESCE(rating_summary.totalRatings, 0) AS totalRatings
+             FROM stores
+             LEFT JOIN (
+                SELECT store_id, AVG(rating) AS averageRating, COUNT(*) AS totalRatings
+                FROM ratings GROUP BY store_id
+             ) AS rating_summary ON rating_summary.store_id = stores.id
+             WHERE stores.owner_id = ? ORDER BY stores.id DESC`,
+            [req.user.userId]
+        );
+        res.json({ success: true, count: stores.length, stores });
+    } catch (error) {
+        console.error("Get owner stores error:", error);
+        res.status(500).json({ success: false, message: "Failed to fetch your stores" });
+    }
+};
+
 module.exports = {
     createStore,
     updateStore,
     deleteStore,
     getAllStores,
-    getStoreById
+    getStoreById,
+    getMyStores
 };

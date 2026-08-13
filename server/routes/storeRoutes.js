@@ -7,7 +7,8 @@ const {
     updateStore,
     deleteStore,
     getAllStores,
-    getStoreById
+    getStoreById,
+    getMyStores
 } = require("../controllers/storeController");
 
 const {
@@ -49,6 +50,12 @@ router.get(
     "/",
     authenticateToken,
     getAllStores
+);
+router.get(
+    "/mine",
+    authenticateToken,
+    authorizeRoles("OWNER"),
+    getMyStores
 );
 // ==========================================
 // GET SINGLE STORE

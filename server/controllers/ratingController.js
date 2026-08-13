@@ -80,8 +80,11 @@ const getStoreRatings = async (req, res) => {
         const [ratings] = await pool.query(
             `SELECT
                 ratings.id,
+                ratings.user_id,
+                ratings.store_id,
                 ratings.rating,
                 ratings.created_at,
+                ratings.updated_at,
                 users.name AS user_name
              FROM ratings
              JOIN users ON ratings.user_id = users.id
@@ -117,12 +120,21 @@ const getStoreRatingSummary = async (req, res) => {
              WHERE store_id = ?`,
             [storeId]
         );
+        const [distributionRows] = await pool.query(
+            `SELECT rating, COUNT(*) AS count FROM ratings WHERE store_id = ? GROUP BY rating`,
+            [storeId]
+        );
+        const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        distributionRows.forEach((row) => {
+            distribution[row.rating] = Number(row.count);
+        });
 
         res.status(200).json({
             success: true,
             storeId: Number(storeId),
             totalRatings: result[0].totalRatings,
-            averageRating: Number(Number(result[0].averageRating).toFixed(2))
+            averageRating: Number(Number(result[0].averageRating).toFixed(2)),
+            distribution
         });
 
     } catch (error) {
@@ -132,6 +144,21 @@ const getStoreRatingSummary = async (req, res) => {
             success: false,
             message: "Failed to fetch rating summary"
         });
+    }
+};
+const getMyRatings = async (req, res) => {
+    try {
+        const [ratings] = await pool.query(
+            `SELECT ratings.id, ratings.user_id, ratings.store_id, ratings.rating, ratings.created_at, ratings.updated_at,
+                    stores.name AS store_name, stores.address AS store_address
+             FROM ratings JOIN stores ON ratings.store_id = stores.id
+             WHERE ratings.user_id = ? ORDER BY ratings.updated_at DESC`,
+            [req.user.userId]
+        );
+        res.json({ success: true, count: ratings.length, ratings });
+    } catch (error) {
+        console.error("Get user ratings error:", error);
+        res.status(500).json({ success: false, message: "Failed to fetch your ratings" });
     }
 };
 const updateRating = async (req, res) => {
@@ -240,6 +267,7 @@ module.exports = {
     createRating,
     getStoreRatings,
     getStoreRatingSummary,
+    getMyRatings,
     updateRating,
     deleteRating
 };

@@ -6,6 +6,7 @@ const {
     createRating,
     getStoreRatings,
     getStoreRatingSummary,
+    getMyRatings,
     updateRating,
     deleteRating
 } = require("../controllers/ratingController");
@@ -24,6 +25,12 @@ router.post(
     authenticateToken,
     authorizeRoles("USER"),
     createRating
+);
+router.get(
+    "/mine",
+    authenticateToken,
+    authorizeRoles("USER"),
+    getMyRatings
 );
 router.get(
     "/store/:storeId",

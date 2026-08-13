@@ -1,70 +1,11 @@
-import { useEffect, useState } from "react";
+import { Mail, MapPin, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import RatingStars from "../components/RatingStars";
+import { getErrorMessage } from "../services/errorService";
 import { getStores } from "../services/storeService";
-
-interface Store {
-    id: number;
-    name: string;
-    email: string;
-    address: string;
-    owner_id: number | null;
-    owner_name: string | null;
-    owner_email: string | null;
-}
-
-function Stores() {
-    const [stores, setStores] = useState<Store[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-
-    useEffect(() => {
-        const fetchStores = async () => {
-            try {
-                const data = await getStores();
-
-                if (data.success) {
-                    setStores(data.stores);
-                } else {
-                    setError(data.message || "Failed to load stores");
-                }
-            } catch (err) {
-                console.error(err);
-                setError("Unable to connect to server");
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchStores();
-    }, []);
-
-    if (loading) {
-        return <p>Loading stores...</p>;
-    }
-
-    if (error) {
-        return <p>{error}</p>;
-    }
-
-    return (
-        <div>
-            <h1>Stores</h1>
-
-            {stores.length === 0 ? (
-                <p>No stores found.</p>
-            ) : (
-                stores.map((store) => (
-                    <div key={store.id}>
-                        <h2>{store.name}</h2>
-                        <p>{store.address}</p>
-                        <p>{store.email}</p>
-                        <p>
-                            Owner: {store.owner_name || "No owner assigned"}
-                        </p>
-                    </div>
-                ))
-            )}
-        </div>
-    );
-}
-
-export default Stores;
+import type { Store } from "../types";
+export default function Stores() { const [stores,setStores]=useState<Store[]>([]); const [query,setQuery]=useState(""); const [error,setError]=useState(""); const [loading,setLoading]=useState(true);
+ useEffect(()=>{getStores().then(d=>setStores(d.stores)).catch(e=>setError(getErrorMessage(e,"Unable to load stores. Please try again."))).finally(()=>setLoading(false));},[]);
+ const visible=useMemo(()=>{const term=query.toLowerCase().trim(); return stores.filter(s=>!term||[s.name,s.address,s.email].some(v=>v.toLowerCase().includes(term)));},[query,stores]);
+ return <section className="page"><div className="page-heading"><div><p className="eyebrow">Explore</p><h1>Discover stores</h1><p className="muted">Browse genuine local businesses and the ratings that matter.</p></div></div><label className="search"><Search aria-hidden="true"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by name, address, or email" aria-label="Search stores"/></label>{loading?<div className="card-grid skeleton-grid">{[1,2,3].map(i=><div className="skeleton-card" key={i}/>)}</div>:error?<div className="state-card state-card--error">{error}</div>:visible.length===0?<div className="state-card">No stores match your search.</div>:<div className="card-grid">{visible.map(store=><article className="store-card" key={store.id}><div><h2>{store.name}</h2><p className="store-meta"><MapPin/> {store.address}</p></div><div className="store-rating"><RatingStars value={Number(store.averageRating ?? 0)}/><span>{store.totalRatings ?? 0} ratings</span></div><p className="store-meta"><Mail/> {store.email}</p><div className="card-actions"><Link className="button button--secondary" to={`/stores/${store.id}`}>View store</Link><Link className="button button--primary" to={`/stores/${store.id}#rate`}>Rate</Link></div></article>)}</div>}</section>; }
